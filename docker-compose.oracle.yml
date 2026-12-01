@@ -1,0 +1,21 @@
+# Oracle Cloud (Always Free) host overrides — Postgres lives on Supabase, not in a container.
+# On the server this file is symlinked as docker-compose.override.yml so plain
+# `docker compose ...` commands pick it up automatically.
+services:
+  api:
+    depends_on: !override
+      redis:
+        condition: service_healthy
+
+  worker:
+    depends_on: !override
+      redis:
+        condition: service_healthy
+    # `internal` has no egress; the worker must reach Supabase and outside APIs.
+    networks:
+      - internal
+      - public
+
+  # Local Postgres is disabled; only starts with `--profile local-db`.
+  db:
+    profiles: ["local-db"]
