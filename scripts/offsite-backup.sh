@@ -68,7 +68,13 @@ current_step="loading R2 config"
 [[ -r "$CONF" ]] || { log "ERROR: missing $CONF"; false; }
 # shellcheck disable=SC1090
 source "$CONF"
-: "${R2_ACCOUNT_ID:?}" "${R2_ACCESS_KEY_ID:?}" "${R2_SECRET_ACCESS_KEY:?}" "${R2_BUCKET:?}"
+for var in R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET; do
+  # An explicit test (not ${var:?}) so a missing value goes through the ERR trap and alerts.
+  if [[ -z "${!var:-}" ]]; then
+    current_step="loading R2 config: $var is empty in $CONF"
+    false
+  fi
+done
 
 rclone() {
   docker run --rm \
