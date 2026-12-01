@@ -16,6 +16,20 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { API_SCOPES } from '@knef/constants';
+
+// Exactly the scopes checked by the /ecommerce/public/* endpoints the storefront calls.
+const STOREFRONT_SCOPES: string[] = [
+  API_SCOPES.PRODUCTS.READ,
+  API_SCOPES.INVENTORY.READ,
+  API_SCOPES.SALES.READ,
+  API_SCOPES.SALES.WRITE,
+];
+
+const SCOPE_GROUPS = Object.entries(API_SCOPES).map(([group, scopes]) => ({
+  label: group.charAt(0) + group.slice(1).toLowerCase(),
+  scopes: Object.values(scopes) as string[],
+}));
 
 interface OnlineOrder {
   id: string;
@@ -84,7 +98,7 @@ export default function EcommercePage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [showKeyModal, setShowKeyModal] = useState(false);
   const [newKeyName, setNewKeyName] = useState('');
-  const [newKeyScopes, setNewKeyScopes] = useState('read');
+  const [newKeyScopes, setNewKeyScopes] = useState<string[]>(STOREFRONT_SCOPES);
   const [revealedKey, setRevealedKey] = useState<NewKeyResponse | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -125,6 +139,7 @@ export default function EcommercePage() {
       setRevealedKey(data);
       setShowKeyModal(false);
       setNewKeyName('');
+      setNewKeyScopes(STOREFRONT_SCOPES);
       queryClient.invalidateQueries({ queryKey: ['api-keys'] });
     },
   });
@@ -151,10 +166,23 @@ export default function EcommercePage() {
 
   const handleCreateKey = () => {
     createKeyMutation.mutate({
-      name: newKeyName,
-      scopes: newKeyScopes.split(',').map((s) => s.trim()).filter(Boolean),
+      name: newKeyName.trim(),
+      scopes: newKeyScopes,
     });
   };
+
+  const toggleScope = (scope: string) =>
+    setNewKeyScopes((current) =>
+      current.includes(scope) ? current.filter((s) => s !== scope) : [...current, scope],
+    );
+
+  const createKeyError = createKeyMutation.isError
+    ? (() => {
+        const message = (createKeyMutation.error as any)?.response?.data?.error?.message;
+        if (Array.isArray(message)) return message.join(', ');
+        return typeof message === 'string' ? message : 'Could not create the API key.';
+      })()
+    : null;
 
   // Summary stats
   const totalRevenue = orders
@@ -379,7 +407,7 @@ export default function EcommercePage() {
       {/* Generate Key Modal */}
       {showKeyModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-md mx-4">
+          <div className="bg-white rounded-2xl shadow-xl p-6 w-full max-w-lg mx-4 max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold text-gray-900 mb-4">Generate API Key</h3>
 
             <div className="space-y-4">
@@ -396,17 +424,51 @@ export default function EcommercePage() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Scopes (comma-separated)
-                </label>
-                <input
-                  type="text"
-                  value={newKeyScopes}
-                  onChange={(e) => setNewKeyScopes(e.target.value)}
-                  placeholder="read, orders:write"
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <span className="block text-sm font-medium text-gray-700">Scopes</span>
+                  <button
+                    type="button"
+                    onClick={() => setNewKeyScopes(STOREFRONT_SCOPES)}
+                    className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                  >
+                    Storefront preset
+                  </button>
+                </div>
+                <p className="text-xs text-gray-500 mb-2">
+                  The storefront needs only products:read, inventory:read, sales:read and
+                  sales:write. Grant other scopes only to integrations that need them.
+                </p>
+                <div className="border border-gray-200 rounded-lg divide-y divide-gray-100">
+                  {SCOPE_GROUPS.map((group) => (
+                    <div key={group.label} className="flex items-center gap-4 px-3 py-2">
+                      <span className="w-24 shrink-0 text-xs font-medium text-gray-600">
+                        {group.label}
+                      </span>
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        {group.scopes.map((scope) => (
+                          <label
+                            key={scope}
+                            className="flex items-center gap-1.5 text-xs text-gray-700"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={newKeyScopes.includes(scope)}
+                              onChange={() => toggleScope(scope)}
+                              className="rounded border-gray-300"
+                            />
+                            {scope.split(':')[1]}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
+              {createKeyError && (
+                <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                  {createKeyError}
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end gap-3 mt-6">
@@ -418,7 +480,9 @@ export default function EcommercePage() {
               </button>
               <button
                 onClick={handleCreateKey}
-                disabled={!newKeyName.trim() || createKeyMutation.isPending}
+                disabled={
+                  !newKeyName.trim() || newKeyScopes.length === 0 || createKeyMutation.isPending
+                }
                 className="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
               >
                 {createKeyMutation.isPending ? 'Generating...' : 'Generate'}
