@@ -19,7 +19,7 @@ import { RedisService } from '../../common/services/redis.service';
 import { AuditService } from '../audit/audit.service';
 import { hashToken, generateSecureToken } from '@knef/utils';
 import type { JwtPayload, AuthUser, LoginResponse, RefreshResponse } from '@knef/types';
-import { EVENTS } from '@knef/constants';
+import { ALL_PERMISSIONS, EVENTS } from '@knef/constants';
 import type { RegisterDto } from './dto/register.dto';
 import type { ResetPasswordDto } from './dto/reset-password.dto';
 import type { ChangePasswordDto } from './dto/change-password.dto';
@@ -380,6 +380,25 @@ export class AuthService {
           name: 'SUPER_ADMIN',
           description: 'Full system access. All permissions.',
           isSystem: true,
+        },
+      });
+
+      // Permissions are resolved only from role grants (no SUPER_ADMIN bypass),
+      // so the first admin needs every permission and the role assignment.
+      await tx.rolePermission.createMany({
+        data: ALL_PERMISSIONS.map((permission) => ({
+          id: createId(),
+          roleId: role.id,
+          permission,
+        })),
+      });
+
+      await tx.userRole.create({
+        data: {
+          id: createId(),
+          userId: newUser.id,
+          roleId: role.id,
+          locationId: null,
         },
       });
 
