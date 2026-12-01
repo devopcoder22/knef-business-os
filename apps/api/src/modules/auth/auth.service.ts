@@ -3,6 +3,7 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   NotFoundException,
   Logger,
 } from '@nestjs/common';
@@ -28,6 +29,8 @@ const LOCKOUT_TTL_SECONDS = 15 * 60; // 15 minutes
 const PERMISSIONS_CACHE_TTL = 300; // 5 minutes
 const BCRYPT_ROUNDS = 12;
 const RESET_TOKEN_EXPIRES_MINUTES = 60;
+const REGISTRATION_CLOSED_MESSAGE =
+  'Registration is closed. Ask an administrator to invite you.';
 
 @Injectable()
 export class AuthService {
@@ -309,6 +312,12 @@ export class AuthService {
   // ─── Register ───────────────────────────────────────────────────────────────
 
   async register(dto: RegisterDto): Promise<LoginResponse & { refreshToken: string }> {
+    // Public self-registration is only for first-run setup: once an organization
+    // exists, new staff must be invited from inside the app.
+    if ((await this.prisma.organization.count()) > 0) {
+      throw new ForbiddenException(REGISTRATION_CLOSED_MESSAGE);
+    }
+
     // Check email not already in use
     const existingUser = await this.prisma.user.findFirst({
       where: { email: dto.email.toLowerCase().trim() },
@@ -333,6 +342,12 @@ export class AuthService {
 
     // Create org + user in transaction
     const { user, superAdminRole } = await this.prisma.$transaction(async (tx) => {
+      // Serialize concurrent first-run registrations so only one can create the org.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('knef:first-run-registration'))`;
+      if ((await tx.organization.count()) > 0) {
+        throw new ForbiddenException(REGISTRATION_CLOSED_MESSAGE);
+      }
+
       const org = await tx.organization.create({
         data: {
           id: createId(),
