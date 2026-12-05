@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -61,6 +61,10 @@ function totalStock(product: Product): number {
   return product.inventoryLevels.reduce((sum, l) => sum + l.quantity, 0);
 }
 
+const PAGE_SIZE_OPTIONS = [20, 50, 100, 200];
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE_STORAGE_KEY = 'products.pageSize';
+
 export default function ProductsPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
@@ -68,13 +72,34 @@ export default function ProductsPage() {
   const [brandId, setBrandId] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+
+  // Restore the remembered page size after mount (not during render, to avoid a hydration mismatch).
+  useEffect(() => {
+    try {
+      const saved = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY));
+      if (PAGE_SIZE_OPTIONS.includes(saved)) setPageSize(saved);
+    } catch {
+      // storage unavailable — keep the default
+    }
+  }, []);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [printProductId, setPrintProductId] = useState<string | null>(null);
 
+  const changePageSize = (size: number) => {
+    setPageSize(size);
+    setPage(1);
+    try {
+      localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(size));
+    } catch {
+      // storage unavailable (private mode) — the choice just isn't remembered
+    }
+  };
+
   const { data, isLoading } = useQuery<ProductsResponse>({
-    queryKey: ['products', page, search, categoryId, brandId, status],
+    queryKey: ['products', page, pageSize, search, categoryId, brandId, status],
     queryFn: async () => {
-      const params = new URLSearchParams({ page: String(page), limit: '20' });
+      const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
       if (search) params.set('search', search);
       if (categoryId) params.set('categoryId', categoryId);
       if (brandId) params.set('brandId', brandId);
@@ -357,11 +382,26 @@ export default function ProductsPage() {
         </div>
 
         {/* Pagination */}
-        {meta && meta.totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-200">
-            <p className="text-sm text-gray-500">
-              Showing {(meta.page - 1) * meta.limit + 1}–{Math.min(meta.page * meta.limit, meta.total)} of {meta.total}
-            </p>
+        {meta && meta.total > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-gray-200">
+            <div className="flex flex-wrap items-center gap-4">
+              <p className="text-sm text-gray-500">
+                Showing {(meta.page - 1) * meta.limit + 1}–{Math.min(meta.page * meta.limit, meta.total)} of {meta.total}
+              </p>
+              <label className="flex items-center gap-2 text-sm text-gray-500">
+                Per page
+                <select
+                  value={pageSize}
+                  onChange={(e) => changePageSize(Number(e.target.value))}
+                  className="px-2 py-1 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => (
+                    <option key={size} value={size}>{size}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {meta.totalPages > 1 && (
             <div className="flex gap-2">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
@@ -378,6 +418,7 @@ export default function ProductsPage() {
                 Next
               </button>
             </div>
+            )}
           </div>
         )}
       </div>
