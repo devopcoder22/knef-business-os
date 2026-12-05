@@ -108,7 +108,7 @@ export default function EcommercePage() {
       const params = new URLSearchParams({ limit: '50' });
       if (statusFilter) params.set('status', statusFilter);
       const res = await api().get(`/ecommerce/orders?${params}`);
-      return ((res.data as any)?.data ?? res.data) as OrdersResponse;
+      return res.data as OrdersResponse;
     },
   });
 
@@ -116,7 +116,7 @@ export default function EcommercePage() {
     queryKey: ['api-keys'],
     queryFn: async () => {
       const res = await api().get('/ecommerce/api-keys');
-      return ((res.data as any)?.data ?? res.data) as ApiKeysResponse;
+      return res.data as ApiKeysResponse;
     },
   });
 
