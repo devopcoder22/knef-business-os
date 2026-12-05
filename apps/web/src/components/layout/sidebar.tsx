@@ -423,7 +423,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
   );
 
   const { data: orgData } = useQuery({
-    queryKey: ['organization'],
+    queryKey: ['organization', 'sidebar'],
     queryFn: async () => {
       const res = await api().get('/organization');
       return (res.data as any).data;
