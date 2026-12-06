@@ -9,6 +9,7 @@ import {
 import { createId } from '@paralleldrive/cuid2';
 import { ProductStatus } from '@prisma/client';
 import { PrismaService } from '../../common/services/prisma.service';
+import { categoryWithDescendantIds } from '../../common/utils/category-tree';
 import { AuditService } from '../audit/audit.service';
 import { PriceHistoryService } from '../price-history/price-history.service';
 import type { CreateProductDto } from './dto/create-product.dto';
@@ -43,7 +44,9 @@ export class ProductsService {
     const where: Record<string, unknown> = {
       organizationId,
     };
-    if (categoryId) where['categoryId'] = categoryId;
+    if (categoryId) {
+      where['categoryId'] = { in: await categoryWithDescendantIds(this.prisma, organizationId, categoryId) };
+    }
     if (brandId) where['brandId'] = brandId;
     if (status) where['status'] = status;
     if (search) {
@@ -628,8 +631,9 @@ export class ProductsService {
   }
 
   async getProductsByCategory(organizationId: string, categoryId: string) {
+    const categoryIds = await categoryWithDescendantIds(this.prisma, organizationId, categoryId);
     return this.prisma.product.findMany({
-      where: { organizationId, categoryId, status: ProductStatus.ACTIVE },
+      where: { organizationId, categoryId: { in: categoryIds }, status: ProductStatus.ACTIVE },
       select: {
         id: true,
         name: true,

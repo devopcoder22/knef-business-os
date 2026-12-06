@@ -12,6 +12,7 @@ import { OrderStatus, Prisma, ProductStatus } from '@prisma/client';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../common/services/prisma.service';
+import { categoryWithDescendantIds } from '../../common/utils/category-tree';
 import { InventoryService } from '../inventory/inventory.service';
 import { CredentialService } from '../credentials/credential.service';
 import type { AppConfig } from '../../config/app.config';
@@ -94,7 +95,9 @@ export class EcommerceService {
       status: ProductStatus.ACTIVE,
     };
 
-    if (query.categoryId) where.categoryId = query.categoryId;
+    if (query.categoryId) {
+      where.categoryId = { in: await categoryWithDescendantIds(this.prisma, organizationId, query.categoryId) };
+    }
     if (query.brandId) where.brandId = query.brandId;
     if (query.inStock) {
       where.inventoryLevels = { some: { quantity: { gt: 0 } } };
