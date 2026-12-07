@@ -78,6 +78,7 @@ done
 
 rclone() {
   docker run --rm \
+    -e RCLONE_CONFIG=/dev/null \
     -e RCLONE_CONFIG_R2_TYPE=s3 \
     -e RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
     -e RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
