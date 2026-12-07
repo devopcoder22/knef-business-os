@@ -20,7 +20,10 @@ const ALLOWED_ATTR = [
 // dompurify is browser-only; SSR renders empty state so this is safe to skip
 export function sanitizeHtml(dirty: string): string {
   if (typeof window === 'undefined') return dirty;
+  // dompurify's CommonJS build exports the instance directly (module.exports = purify), while the
+  // ESM build has it as `default`; reading only `.default` crashed every page showing HTML.
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const DOMPurify = (require('dompurify') as { default: typeof DOMPurifyType }).default;
+  const mod = require('dompurify') as typeof DOMPurifyType & { default?: typeof DOMPurifyType };
+  const DOMPurify = mod.default ?? mod;
   return DOMPurify.sanitize(dirty, { ALLOWED_TAGS, ALLOWED_ATTR, FORCE_BODY: false });
 }
