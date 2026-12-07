@@ -41,7 +41,13 @@ export class ListProductsDto {
 
   @ApiPropertyOptional({ description: 'true = only featured products, false = only non-featured' })
   @IsOptional()
-  @Transform(({ value }) => (value === 'true' || value === true ? true : value === 'false' || value === false ? false : value))
+  // Use the raw query string: implicit conversion would already have made 'false' into true.
+  @Transform(({ obj, key }) => {
+    const raw = obj[key];
+    if (raw === 'true' || raw === true) return true;
+    if (raw === 'false' || raw === false) return false;
+    return raw;
+  })
   @IsBoolean()
   featured?: boolean;
 

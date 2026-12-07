@@ -23,12 +23,14 @@ export class PublicProductsQueryDto {
   brandId?: string;
 
   @IsOptional()
-  @Transform(({ value }) => value === 'true')
+  // Read the raw query string (obj[key]): the global ValidationPipe's implicit conversion has
+  // already turned `value` into a boolean, and Boolean('false') === true.
+  @Transform(({ obj, key }) => obj[key] === 'true' || obj[key] === true)
   @IsBoolean()
   inStock?: boolean;
 
   @IsOptional()
-  @Transform(({ value }) => value === 'true')
+  @Transform(({ obj, key }) => obj[key] === 'true' || obj[key] === true)
   @IsBoolean()
   featured?: boolean;
 }
