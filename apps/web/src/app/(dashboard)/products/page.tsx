@@ -17,6 +17,8 @@ import {
   Upload,
   CircleCheck,
   CircleOff,
+  Star,
+  StarOff,
 } from 'lucide-react';
 import { PrintSingleLabelModal } from '@/components/barcode/print-labels-modal';
 import { api } from '@/lib/api';
@@ -30,6 +32,7 @@ interface Product {
   sellingPrice: string;
   costPrice: string;
   status: 'ACTIVE' | 'INACTIVE' | 'DISCONTINUED' | 'DRAFT';
+  isFeatured: boolean;
   lowStockAlert: number;
   category: { id: string; name: string } | null;
   brand: { id: string; name: string } | null;
@@ -73,6 +76,7 @@ export default function ProductsPage() {
   const [categoryId, setCategoryId] = useState('');
   const [brandId, setBrandId] = useState('');
   const [status, setStatus] = useState('');
+  const [featured, setFeatured] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
 
@@ -99,13 +103,14 @@ export default function ProductsPage() {
   };
 
   const { data, isLoading } = useQuery<ProductsResponse>({
-    queryKey: ['products', page, pageSize, search, categoryId, brandId, status],
+    queryKey: ['products', page, pageSize, search, categoryId, brandId, status, featured],
     queryFn: async () => {
       const params = new URLSearchParams({ page: String(page), limit: String(pageSize) });
       if (search) params.set('search', search);
       if (categoryId) params.set('categoryId', categoryId);
       if (brandId) params.set('brandId', brandId);
       if (status) params.set('status', status);
+      if (featured) params.set('featured', featured);
       const res = await api().get<ProductsResponse>(`/products?${params}`);
       return res.data;
     },
@@ -148,6 +153,21 @@ export default function ProductsPage() {
     },
     onError: (err: any) => {
       const msg = err?.response?.data?.error?.message ?? 'Could not change the product status.';
+      alert(Array.isArray(msg) ? msg.join(', ') : msg);
+    },
+  });
+
+  // One-click: add to / remove from the storefront's Featured Products section.
+  const featuredMutation = useMutation({
+    mutationFn: async ({ id, isFeatured }: { id: string; isFeatured: boolean }) => {
+      await api().patch(`/products/${id}`, { isFeatured });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      setActiveMenu(null);
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Could not update the featured setting.';
       alert(Array.isArray(msg) ? msg.join(', ') : msg);
     },
   });
@@ -230,6 +250,16 @@ export default function ProductsPage() {
             <option value="DRAFT">Draft</option>
             <option value="DISCONTINUED">Discontinued</option>
           </select>
+
+          <select
+            value={featured}
+            onChange={(e) => { setFeatured(e.target.value); setPage(1); }}
+            className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            <option value="">Featured &amp; not featured</option>
+            <option value="true">★ Featured only</option>
+            <option value="false">Not featured</option>
+          </select>
         </div>
       </div>
 
@@ -282,8 +312,15 @@ export default function ProductsPage() {
                               )}
                             </div>
                             <div>
-                              <p className="font-medium text-gray-900 truncate max-w-[200px]">
-                                {product.name}
+                              <p className="font-medium text-gray-900 truncate max-w-[200px] flex items-center gap-1">
+                                {product.isFeatured && (
+                                  <Star
+                                    size={13}
+                                    className="shrink-0 text-amber-500 fill-amber-400"
+                                    aria-label="Featured on storefront"
+                                  />
+                                )}
+                                <span className="truncate">{product.name}</span>
                               </p>
                               {product.barcode && (
                                 <p className="text-xs text-gray-400">{product.barcode}</p>
@@ -367,6 +404,25 @@ export default function ProductsPage() {
                                 >
                                   <Printer size={14} />
                                   Print Label
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    featuredMutation.mutate({ id: product.id, isFeatured: !product.isFeatured })
+                                  }
+                                  disabled={featuredMutation.isPending}
+                                  className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full disabled:opacity-50 whitespace-nowrap"
+                                >
+                                  {product.isFeatured ? (
+                                    <>
+                                      <StarOff size={14} />
+                                      Remove from featured
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Star size={14} className="text-amber-500" />
+                                      Feature on storefront
+                                    </>
+                                  )}
                                 </button>
                                 <button
                                   onClick={() =>

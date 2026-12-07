@@ -39,6 +39,7 @@ export default function EditProductPage() {
   const [sellingPrice, setSellingPrice] = useState('');
   const [comparePrice, setComparePrice] = useState('');
   const [isSerialized, setIsSerialized] = useState(false);
+  const [isFeatured, setIsFeatured] = useState(false);
   const [trackInventory, setTrackInventory] = useState(true);
   const [lowStockAlert, setLowStockAlert] = useState('5');
   const [weight, setWeight] = useState('');
@@ -87,6 +88,7 @@ export default function EditProductPage() {
       setSellingPrice(String(product.sellingPrice ?? ''));
       setComparePrice(product.comparePrice ? String(product.comparePrice) : '');
       setIsSerialized(product.isSerialized ?? false);
+      setIsFeatured(product.isFeatured ?? false);
       setTrackInventory(product.trackInventory ?? true);
       setLowStockAlert(String(product.lowStockAlert ?? 5));
       setWeight(product.weight ? String(product.weight) : '');
@@ -154,6 +156,7 @@ export default function EditProductPage() {
         sellingPrice,
         comparePrice: comparePrice || undefined,
         isSerialized,
+        isFeatured,
         trackInventory,
         lowStockAlert: parseInt(lowStockAlert, 10),
         weight: weight || undefined,
@@ -437,6 +440,15 @@ export default function EditProductPage() {
                       className="w-4 h-4 text-blue-600 rounded"
                     />
                     <span className="text-sm font-medium text-gray-700">Serialized (IMEI tracked)</span>
+                  </label>
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isFeatured}
+                      onChange={(e) => setIsFeatured(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <span className="text-sm font-medium text-gray-700">Featured on storefront home page</span>
                   </label>
                 </div>
               </div>

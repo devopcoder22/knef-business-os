@@ -26,4 +26,9 @@ export class PublicProductsQueryDto {
   @Transform(({ value }) => value === 'true')
   @IsBoolean()
   inStock?: boolean;
+
+  @IsOptional()
+  @Transform(({ value }) => value === 'true')
+  @IsBoolean()
+  featured?: boolean;
 }

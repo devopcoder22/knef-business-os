@@ -33,6 +33,7 @@ export interface ProductImage {
 
 export interface ProductListItem {
   id: string;
+  isFeatured?: boolean;
   name: string;
   sku: string;
   gtin: string | null;

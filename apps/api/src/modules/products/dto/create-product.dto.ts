@@ -87,6 +87,11 @@ export class CreateProductDto {
   @IsBoolean()
   hasVariants?: boolean;
 
+  @ApiPropertyOptional({ description: 'Show in the storefront Featured Products section', default: false })
+  @IsOptional()
+  @IsBoolean()
+  isFeatured?: boolean;
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()

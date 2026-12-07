@@ -316,6 +316,7 @@ model Product {
   weight           Decimal? @db.Decimal(10, 3)
   weightUnit     String?  @default("kg")
   status         ProductStatus @default(ACTIVE)
+  isFeatured     Boolean  @default(false) // shown in the storefront's Featured Products section
   searchVector   Unsupported("tsvector")?
   metaTitle      String?
   metaDesc       String?
@@ -345,6 +346,7 @@ model Product {
   @@index([brandId])
   @@index([organizationId, barcode])
   @@index([organizationId, gtin])
+  @@index([organizationId, isFeatured])
   @@index([searchVector], type: Gin, map: "product_search_gin_idx")
 }
 

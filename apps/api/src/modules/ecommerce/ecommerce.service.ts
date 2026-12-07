@@ -99,6 +99,7 @@ export class EcommerceService {
       where.categoryId = { in: await categoryWithDescendantIds(this.prisma, organizationId, query.categoryId) };
     }
     if (query.brandId) where.brandId = query.brandId;
+    if (query.featured) where.isFeatured = true;
     if (query.inStock) {
       where.inventoryLevels = { some: { quantity: { gt: 0 } } };
     }
@@ -110,11 +111,11 @@ export class EcommerceService {
       ];
     }
 
-    const [products, total] = await Promise.all([
-      this.prisma.product.findMany({
-        where,
-        skip,
-        take: limit,
+    // Store order: by the merchant's category order (e.g. Phones first), then sub-category, then newest.
+    const { ids: pageIds, total } = await this.catalogPageIds(organizationId, where, skip, limit);
+
+    const unordered = await this.prisma.product.findMany({
+        where: { id: { in: pageIds } },
         select: {
           id: true,
           name: true,
@@ -126,6 +127,7 @@ export class EcommerceService {
           sellingPrice: true,
           comparePrice: true,
           status: true,
+          isFeatured: true,
           trackInventory: true,
           category: { select: { id: true, name: true } },
           brand: { select: { id: true, name: true } },
@@ -148,10 +150,9 @@ export class EcommerceService {
             select: { quantity: true },
           },
         },
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.product.count({ where }),
-    ]);
+      });
+    const byId = new Map(unordered.map((p) => [p.id, p]));
+    const products = pageIds.map((id) => byId.get(id)).filter((p): p is (typeof unordered)[number] => !!p);
 
     const mappedProducts = products.map((p) => {
       const totalStock = p.inventoryLevels.reduce((sum, l) => sum + l.quantity, 0);
@@ -166,6 +167,7 @@ export class EcommerceService {
         sellingPrice: p.sellingPrice.toString(),
         comparePrice: p.comparePrice?.toString() ?? null,
         status: p.status,
+        isFeatured: p.isFeatured,
         category: p.category,
         brand: p.brand,
         primaryImage: p.images[0] ?? null,
@@ -188,6 +190,55 @@ export class EcommerceService {
       limit,
       totalPages: Math.ceil(total / limit),
     });
+  }
+
+  /**
+   * IDs of one page of storefront products, ordered the way the merchant arranged the categories:
+   * top-level category sortOrder (Phones and Tablets before Accessories, …), then sub-category
+   * sortOrder, then newest first. Uncategorised products go last. The catalog is small enough to
+   * rank in memory, which keeps pagination consistent with the ordering.
+   */
+  private async catalogPageIds(
+    organizationId: string,
+    where: Prisma.ProductWhereInput,
+    skip: number,
+    take: number,
+  ): Promise<{ ids: string[]; total: number }> {
+    const [rows, categories] = await Promise.all([
+      this.prisma.product.findMany({ where, select: { id: true, categoryId: true, createdAt: true } }),
+      this.prisma.category.findMany({
+        where: { organizationId },
+        select: { id: true, parentId: true, sortOrder: true, name: true },
+      }),
+    ]);
+    const cat = new Map(categories.map((c) => [c.id, c]));
+    const LAST = Number.MAX_SAFE_INTEGER;
+
+    // [top-level order, top-level name, sub-category order, sub-category name]
+    const rankOf = (categoryId: string | null): [number, string, number, string] => {
+      const c = categoryId ? cat.get(categoryId) : undefined;
+      if (!c) return [LAST, '', LAST, ''];
+      let root = c;
+      const seen = new Set<string>();
+      while (root.parentId && cat.has(root.parentId) && !seen.has(root.id)) {
+        seen.add(root.id);
+        root = cat.get(root.parentId)!;
+      }
+      return root.id === c.id
+        ? [root.sortOrder, root.name, -1, '']
+        : [root.sortOrder, root.name, c.sortOrder, c.name];
+    };
+
+    const ranked = rows.map((r) => ({ ...r, rank: rankOf(r.categoryId) }));
+    ranked.sort(
+      (a, b) =>
+        a.rank[0] - b.rank[0] ||
+        a.rank[1].localeCompare(b.rank[1]) ||
+        a.rank[2] - b.rank[2] ||
+        a.rank[3].localeCompare(b.rank[3]) ||
+        b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+    return { ids: ranked.slice(skip, skip + take).map((r) => r.id), total: rows.length };
   }
 
   async getPublicProduct(organizationId: string, id: string) {

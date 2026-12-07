@@ -39,6 +39,7 @@ export interface ProductsQuery {
   categoryId?: string;
   brandId?: string;
   inStock?: boolean;
+  featured?: boolean;
   sort?: string;
 }
 
@@ -52,6 +53,7 @@ export async function fetchProducts(
   if (query.categoryId) params.set('categoryId', query.categoryId);
   if (query.brandId) params.set('brandId', query.brandId);
   if (query.inStock) params.set('inStock', 'true');
+  if (query.featured) params.set('featured', 'true');
   if (query.sort) params.set('sort', query.sort);
   const qs = params.toString();
   return apiFetch(`/api/catalog/products${qs ? `?${qs}` : ''}`);

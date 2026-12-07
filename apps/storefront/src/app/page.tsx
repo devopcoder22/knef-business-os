@@ -95,9 +95,15 @@ const ANNOUNCEMENT_COLORS: Record<string, string> = {
 export default function HomePage() {
   const [dismissedAnnouncement, setDismissedAnnouncement] = useState(false);
 
+  // Featured Products: the items ticked as "Featured" in the admin panel. Until some are chosen,
+  // fall back to in-stock products so the section is never empty.
   const { data: productsData, isLoading: productsLoading } = useQuery({
     queryKey: ['home-products'],
-    queryFn: () => fetchProducts({ limit: 8, inStock: true }),
+    queryFn: async () => {
+      const featured = await fetchProducts({ limit: 8, featured: true });
+      if (featured.data.length > 0) return featured;
+      return fetchProducts({ limit: 8, inStock: true });
+    },
   });
 
   const { data: categoriesData } = useQuery({

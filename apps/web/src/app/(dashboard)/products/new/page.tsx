@@ -55,6 +55,7 @@ export default function NewProductPage() {
   const [comparePrice, setComparePrice] = useState('');
 
   const [isSerialized, setIsSerialized] = useState(false);
+  const [isFeatured, setIsFeatured] = useState(false);
   const [trackInventory, setTrackInventory] = useState(true);
   const [hasVariants, setHasVariants] = useState(false);
   const [lowStockAlert, setLowStockAlert] = useState('5');
@@ -98,6 +99,7 @@ export default function NewProductPage() {
         sellingPrice,
         comparePrice: comparePrice || undefined,
         isSerialized,
+        isFeatured,
         hasVariants,
         trackInventory,
         lowStockAlert: parseInt(lowStockAlert, 10),
@@ -531,6 +533,21 @@ export default function NewProductPage() {
                       <p className="text-sm font-medium text-gray-700">Serialized (IMEI/Serial tracked)</p>
                       <p className="text-xs text-gray-500">
                         Each unit is individually tracked by IMEI or serial number
+                      </p>
+                    </div>
+                  </label>
+
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={isFeatured}
+                      onChange={(e) => setIsFeatured(e.target.checked)}
+                      className="w-4 h-4 text-blue-600 rounded"
+                    />
+                    <div>
+                      <p className="text-sm font-medium text-gray-700">Featured on storefront</p>
+                      <p className="text-xs text-gray-500">
+                        Show this product in the Featured Products section of the store home page
                       </p>
                     </div>
                   </label>

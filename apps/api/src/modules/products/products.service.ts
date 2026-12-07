@@ -38,7 +38,7 @@ export class ProductsService {
   ) {}
 
   async findAll(organizationId: string, query: ListProductsDto) {
-    const { page = 1, limit = 20, search, categoryId, brandId, status, locationId } = query;
+    const { page = 1, limit = 20, search, categoryId, brandId, status, locationId, featured } = query;
     const skip = (page - 1) * limit;
 
     const where: Record<string, unknown> = {
@@ -49,6 +49,7 @@ export class ProductsService {
     }
     if (brandId) where['brandId'] = brandId;
     if (status) where['status'] = status;
+    if (featured !== undefined) where['isFeatured'] = featured;
     if (search) {
       where['OR'] = [
         { name: { contains: search, mode: 'insensitive' } },
@@ -70,6 +71,7 @@ export class ProductsService {
           costPrice: true,
           sellingPrice: true,
           status: true,
+          isFeatured: true,
           isSerialized: true,
           hasVariants: true,
           trackInventory: true,
@@ -172,6 +174,7 @@ export class ProductsService {
         taxRateId: dto.taxRateId,
         isSerialized: dto.isSerialized ?? false,
         hasVariants: dto.hasVariants ?? false,
+        isFeatured: dto.isFeatured ?? false,
         trackInventory: dto.trackInventory ?? true,
         lowStockAlert: dto.lowStockAlert ?? 5,
         weight: dto.weight,
@@ -261,6 +264,7 @@ export class ProductsService {
         taxRateId: dto.taxRateId,
         isSerialized: dto.isSerialized,
         hasVariants: dto.hasVariants,
+        isFeatured: dto.isFeatured,
         trackInventory: dto.trackInventory,
         lowStockAlert: dto.lowStockAlert,
         weight: dto.weight,
