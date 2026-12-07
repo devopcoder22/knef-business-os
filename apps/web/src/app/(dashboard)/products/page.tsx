@@ -15,6 +15,8 @@ import {
   AlertTriangle,
   Printer,
   Upload,
+  CircleCheck,
+  CircleOff,
 } from 'lucide-react';
 import { PrintSingleLabelModal } from '@/components/barcode/print-labels-modal';
 import { api } from '@/lib/api';
@@ -132,6 +134,21 @@ export default function ProductsPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['products'] });
       setActiveMenu(null);
+    },
+  });
+
+  // One-click Active/Inactive switch from the row menu (same endpoint the edit page's status uses).
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status: next }: { id: string; status: 'ACTIVE' | 'INACTIVE' }) => {
+      await api().patch(`/products/${id}/status`, { status: next });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['products'] });
+      setActiveMenu(null);
+    },
+    onError: (err: any) => {
+      const msg = err?.response?.data?.error?.message ?? 'Could not change the product status.';
+      alert(Array.isArray(msg) ? msg.join(', ') : msg);
     },
   });
 
@@ -350,6 +367,28 @@ export default function ProductsPage() {
                                 >
                                   <Printer size={14} />
                                   Print Label
+                                </button>
+                                <button
+                                  onClick={() =>
+                                    statusMutation.mutate({
+                                      id: product.id,
+                                      status: product.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                                    })
+                                  }
+                                  disabled={statusMutation.isPending}
+                                  className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full disabled:opacity-50"
+                                >
+                                  {product.status === 'ACTIVE' ? (
+                                    <>
+                                      <CircleOff size={14} />
+                                      Make inactive
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CircleCheck size={14} className="text-green-600" />
+                                      Make active
+                                    </>
+                                  )}
                                 </button>
                                 <button
                                   onClick={() => {
