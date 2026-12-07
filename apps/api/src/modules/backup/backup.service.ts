@@ -9,6 +9,23 @@ import * as cron from 'node-cron';
 
 const BACKUP_DIR = process.env['BACKUP_DIR'] ?? '/app/backups';
 
+// Query parameters understood only by Prisma; libpq (pg_dump) rejects the whole URI if they are present.
+const PRISMA_ONLY_PARAMS = [
+  'connection_limit',
+  'pool_timeout',
+  'pgbouncer',
+  'schema',
+  'socket_timeout',
+  'statement_cache_size',
+];
+
+/** DATABASE_URL as pg_dump accepts it: Prisma-only query parameters removed, libpq ones (e.g. sslmode) kept. */
+export function toLibpqUrl(databaseUrl: string): string {
+  const url = new URL(databaseUrl);
+  for (const param of PRISMA_ONLY_PARAMS) url.searchParams.delete(param);
+  return url.toString();
+}
+
 @Injectable()
 export class BackupService implements OnModuleInit {
   private readonly logger = new Logger(BackupService.name);
@@ -122,7 +139,7 @@ export class BackupService implements OnModuleInit {
     });
 
     try {
-      await this.runPgDump(databaseUrl, filepath);
+      await this.runPgDump(toLibpqUrl(databaseUrl), filepath, await this.appExtensions());
       const stat = await fs.stat(filepath).catch(() => null);
       await this.prisma.systemBackup.update({
         where: { id: record.id },
@@ -137,6 +154,7 @@ export class BackupService implements OnModuleInit {
       return { success: true, filename, sizeBytes: stat?.size ?? 0 };
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      await fs.unlink(filepath).catch(() => {}); // don't leave a partial/empty dump behind
       await this.prisma.systemBackup.update({
         where: { id: record.id },
         data: { status: 'FAILED', completedAt: new Date(), errorMessage: msg },
@@ -146,9 +164,32 @@ export class BackupService implements OnModuleInit {
     }
   }
 
-  private runPgDump(databaseUrl: string, filepath: string): Promise<void> {
+  /** Extensions installed in the app's schema (e.g. vector, pg_trgm) — needed to restore it elsewhere. */
+  private async appExtensions(): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ extname: string }[]>`
+      SELECT e.extname FROM pg_extension e
+      JOIN pg_namespace n ON n.oid = e.extnamespace
+      WHERE n.nspname = 'public'`;
+    return rows.map((r) => r.extname);
+  }
+
+  /**
+   * Dumps only the application's data (the public schema and its extensions), not the hosting
+   * provider's internal schemas (e.g. Supabase auth/storage), so the file restores into any
+   * empty PostgreSQL database.
+   */
+  private runPgDump(databaseUrl: string, filepath: string, extensions: string[]): Promise<void> {
+    const args = [
+      databaseUrl,
+      '--format=custom',
+      '--schema=public',
+      ...extensions.map((ext) => `--extension=${ext}`),
+      '--no-owner',
+      '--no-privileges',
+      `--file=${filepath}`,
+    ];
     return new Promise((resolve, reject) => {
-      const proc = spawn('pg_dump', [databaseUrl, '-F', 'c', '-f', filepath], {
+      const proc = spawn('pg_dump', args, {
         stdio: ['ignore', 'pipe', 'pipe'],
       });
 
